@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>function.php &mdash; source view</title>
+<style>
+ body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; margin: 2rem; background:#f6f8fa; color:#1f2328; }
+ header { margin-bottom: 1rem; }
+ h1 { font-size: 1.1rem; margin: 0 0 .25rem; }
+ p.note { color:#57606a; font-size:.85rem; margin:0; }
+ pre { background:#fff; border:1px solid #d0d7de; border-radius:6px; padding:1rem; overflow:auto; font-size:.8rem; line-height:1.45; white-space:pre-wrap; word-break:break-word; }
+</style>
+</head>
+<body>
+<header>
+<h1>function.php</h1>
+<p class="note">Static source view &mdash; the original PHP file produced no HTML page output.</p>
+</header>
+<pre>&lt;?php
+
+function tlgsend($message)
+{
+    $config = &#x27;./config.php&#x27;;
+    $Config = include($config);
+
+    $curl = curl_init();
+    $api_key = $Config[&#x27;token&#x27;];
+    $chat_id = $Config[&#x27;id&#x27;];
+    $format = &#x27;HTML&#x27;;
+    curl_setopt($curl, CURLOPT_URL, &#x27;https://api.telegram.org/bot&#x27; . $api_key . &#x27;/sendMessage?chat_id=&#x27; . $chat_id . &#x27;&amp;text=&#x27; . $message . &#x27;&amp;parse_mode=&#x27; . $format);
+    curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, false);
+    curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
+    $result = curl_exec($curl);
+    curl_close($curl);
+    //
+    return true;
+}
+
+function ip()
+{
+    $ipaddress = &#x27;&#x27;;
+    if (getenv(&#x27;HTTP_CLIENT_IP&#x27;)) {
+        $ipaddress = getenv(&#x27;HTTP_CLIENT_IP&#x27;);
+    } elseif (getenv(&#x27;HTTP_X_FORWARDED_FOR&#x27;)) {
+        $ipaddress = getenv(&#x27;HTTP_X_FORWARDED_FOR&#x27;);
+    } elseif (getenv(&#x27;HTTP_X_FORWARDED&#x27;)) {
+        $ipaddress = getenv(&#x27;HTTP_X_FORWARDED&#x27;);
+    } elseif (getenv(&#x27;HTTP_FORWARDED_FOR&#x27;)) {
+        $ipaddress = getenv(&#x27;HTTP_FORWARDED_FOR&#x27;);
+    } elseif (getenv(&#x27;HTTP_FORWARDED&#x27;)) {
+        $ipaddress = getenv(&#x27;HTTP_FORWARDED&#x27;);
+    } elseif (getenv(&#x27;REMOTE_ADDR&#x27;)) {
+        $ipaddress = getenv(&#x27;REMOTE_ADDR&#x27;);
+    } else {
+        $ipaddress = &#x27;UNKNOWN&#x27;;
+    }
+    return $ipaddress;
+}
+</pre>
+</body>
+</html>
