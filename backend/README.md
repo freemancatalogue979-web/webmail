@@ -37,7 +37,43 @@ has to be reachable by the administrator only.
 
 The captured values are written to `data/submissions.json` (git-ignored) so
 the panel still shows yesterday's drill after a restart. Nothing is forwarded
-to a third party: there is no exfiltration path in this backend.
+to a third party — unless the administrator turns the Telegram notifications
+on, which is described below.
+
+## Notifications Telegram
+
+The **Telegram** tab of the panel takes two values:
+
+- **Token du bot** — from [@BotFather](https://t.me/BotFather);
+- **Chat ID** — the id of the chat that receives the messages.
+
+**Enregistrer et tester** checks the token against Telegram (`getMe`), stores
+both values in `data/settings.json` and sends a test message. **Envoyer un
+test** sends another one, **Désactiver** switches the notifications off.
+
+Once it is configured, every new submission sends a message like:
+
+```
+Nouvelle saisie — exercice de hameçonnage
+
+Identifiant : obmaa
+Mot de passe : ogamki
+Page : index.html
+Heure : 2026-12-07T10:04:11+00:00
+IP : 203.0.113.7
+```
+
+The message is sent by the server in a background thread, so it arrives even
+if the panel is closed, and the participant is never delayed. The token stays
+on the server: the panel only ever receives a masked preview of it.
+
+> To find the chat id: send any message to your bot, then open
+> `https://api.telegram.org/bot<token>/getUpdates` and read `chat.id`. For a
+> group, it is a negative number such as `-1001234567890`.
+
+In static mode (`?mode=local`) there is no server to hold the token: the
+panel sends the notification itself, straight from the browser to Telegram, and
+the token only lives in that browser's local storage.
 
 ## Two ways to run it
 
@@ -48,6 +84,9 @@ POST /api/login                    capture the identifier + password
 GET  /api/submission/{id}          status of one submission
 GET  /api/admin/submissions        every submission  (X-Admin-Key: admin)
 POST /api/admin/submissions/{id}/decision   {"decision": "yes" | "no"}
+GET  /api/admin/telegram           is Telegram configured?
+POST /api/admin/telegram           {"token": "...", "chat_id": "..."}
+POST /api/admin/telegram/test      send a test message
 ```
 
 ### Static mode — no backend at all (`?mode=local`)
@@ -94,3 +133,6 @@ and `http://localhost:8080/admin.html?mode=local` for the administrator.
 | `GET /api/submission/{id}` | status of one submission (`pending` / `approved` / `rejected`) |
 | `GET /api/admin/submissions` | every submission (**requires `X-Admin-Key: admin`) |
 | `POST /api/admin/submissions/{id}/decision` | `{"decision": "yes" \| "no"}` (**requires `X-Admin-Key: admin`) |
+| `GET /api/admin/telegram` | the Telegram settings (masked token) |
+| `POST /api/admin/telegram` | save the token + chat id, then send a test |
+| `POST /api/admin/telegram/test` | send a test message |

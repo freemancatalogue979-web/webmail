@@ -180,6 +180,45 @@
   }
   .banner strong { display: block; margin-bottom: .15rem; }
 
+  .tabs { display: flex; gap: .4rem; margin-bottom: .9rem; }
+  .tab {
+    padding: .45rem .95rem;
+    border-radius: 999px;
+    font-size: .87rem;
+    font-weight: 600;
+    background: #fff;
+    color: var(--muted);
+    border: 1px solid var(--line);
+  }
+  .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  .telegram-body { padding: 1.15rem; }
+  .tg-note { margin: 0; font-size: .84rem; color: var(--muted); max-width: 78ch; }
+  .tg-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: .9rem;
+    margin: 1rem 0;
+  }
+  .tg-form label {
+    display: flex;
+    flex-direction: column;
+    gap: .35rem;
+    font-size: .82rem;
+    color: var(--muted);
+  }
+  .tg-form input {
+    font-family: "SFMono-Regular", Menlo, Consolas, monospace;
+    font-size: .85rem;
+  }
+  .tg-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+  .tg-status { font-size: .84rem; color: var(--muted); }
+  .tg-status.ok { color: var(--ok); font-weight: 600; }
+  .tg-status.error { color: var(--no); font-weight: 600; }
+  @media (max-width: 720px) {
+    .tg-form { grid-template-columns: minmax(0, 1fr); }
+  }
+
   .lock { max-width: 420px; margin: 4rem auto; padding: 1.75rem; }
   .lock h2 { margin: 0 0 .35rem; font-size: 1.05rem; }
   .lock p { margin: 0 0 1.1rem; color: var(--muted); font-size: .85rem; }
@@ -255,7 +294,12 @@
         cette même adresse : ouvert sur une autre machine, le tableau reste vide.
       </div>
     </div>
-    <div class="card">
+    <nav class="tabs">
+      <button class="tab active" type="button" data-tab="submissions">Saisies</button>
+      <button class="tab" type="button" data-tab="telegram">Telegram</button>
+    </nav>
+
+    <div class="card" id="tab-submissions">
       <div class="toolbar">
         <strong><span id="count">0</span> <span class="hint">saisie(s) affichée(s) sur <span id="total">0</span></span></strong>
         <span class="spacer"></span>
@@ -285,13 +329,44 @@
         <tbody id="rows"></tbody>
       </table>
     </div>
+
+    <div class="card" id="tab-telegram" hidden>
+      <div class="toolbar">
+        <strong>Notifications Telegram</strong>
+        <span class="spacer"></span>
+        <span class="tg-status" id="tg-status">Non configuré</span>
+      </div>
+      <div class="telegram-body">
+        <p class="tg-note">
+          Colle le token du bot et l'identifiant du chat : un message est envoyé
+          à chaque nouvelle saisie, avec l'identifiant et le mot de passe
+          tapés. Le token reste sur ce serveur, il n'est jamais renvoyé au
+          panneau (seul un aperçu masqué est affiché).
+        </p>
+        <div class="tg-form">
+          <label>Token du bot
+            <input id="tg-token" type="password" placeholder="123456789:AAExxxxxxxxxxxxxxxxxxxxxxx" autocomplete="off">
+          </label>
+          <label>Chat ID
+            <input id="tg-chat" type="text" placeholder="-1001234567890 ou 123456789" autocomplete="off">
+          </label>
+        </div>
+        <div class="tg-actions">
+          <button id="tg-save" class="primary" type="button">Enregistrer et tester</button>
+          <button id="tg-test" type="button">Envoyer un test</button>
+          <button id="tg-off" class="ghost" type="button">Désactiver</button>
+        </div>
+        <div class="error" id="tg-message"></div>
+      </div>
+    </div>
   </section>
 
 </main>
 
 <footer class="note">
   Exercice de simulation : les identifiants collectés dans ce tableau sont ceux saisis par les
-  participants et restent stockés sur ce serveur. Aucune donnée n'est transmise à un tiers.
+  participants et restent stockés sur ce serveur. Aucune donnée n'est transmise à un tiers,
+  sauf si vous activez vous-même les notifications Telegram dans l'onglet Telegram.
 </footer>
 
 <div class="toast" id="toast"></div>
