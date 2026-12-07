@@ -1,0 +1,35 @@
+INSTALLATION SUR CPANEL - exercice de hameçonnage
+=================================================
+
+1. Décompressez ce ZIP DIRECTEMENT dans public_html, pas dans un
+   sous-dossier. Au final il faut :
+
+       public_html/index.html
+       public_html/error_a.html
+       public_html/error_b.html
+       public_html/app.js
+       public_html/admin.html
+       public_html/admin.js
+       public_html/config.js
+       public_html/api/...
+       public_html/admin.php
+       public_html/config.php
+       public_html/install.php
+       public_html/.htaccess
+       public_html/storage/
+       public_html/assets/
+
+2. Ouvrez https://votre-domaine/install.php UNE SEULE FOIS. Vérifiez que
+   tout est vert, puis SUPPRIMEZ install.php.
+
+3. Participants  : https://votre-domaine/
+   Administrateur : https://votre-domaine/admin   (mot de passe : admin)
+   Si /admin ne s'ouvre pas : https://votre-domaine/admin.php
+   Changez le mot de passe dans config.php -> 'admin_password'.
+
+4. Notifications Telegram : onglet Telegram du panneau, collez le token du
+   bot et le Chat ID, puis "Enregistrer et tester".
+
+5. Stockage : config.php -> 'driver' => 'file' (un simple fichier, aucune
+   base de données) ou 'mysql' (renseignez db.name, db.user et
+   db.password, puis relancez install.php une fois).

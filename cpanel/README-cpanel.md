@@ -24,8 +24,7 @@ public_html/
 
 **1 — Upload the pages.** In cPanel → *File Manager* → `public_html`, upload
 the **contents** of `html/`: `index.html`, `error_a.html`, `error_b.html`,
-`assets/`, `bots/`, `app.js`, `admin.html`, `admin.js`, `config.js`,
-plus `config.html` and `function.html`.
+`assets/`, `app.js`, `admin.html`, `admin.js` and `config.js`.
 (Quickest: zip `html/` on your computer and use *Extract here* in File
 Manager — the `html/` folder itself must not stay as a sub-folder, or the
 relative asset paths break.)

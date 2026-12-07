@@ -21,6 +21,18 @@ OUT = os.path.join(REPO, "html")
 SKIP_DIRS = {"__MACOSX"}
 SKIP_FILES = {".DS_Store"}
 
+# The PHP files that produced no page: their source views are not written,
+# they are of no use to the drill.
+SKIP_SOURCE_VIEWS = {"config.php", "function.php"}
+SKIP_SOURCE_VIEW_DIRS = ("bots/",)
+
+
+def skip_source_view(rel: str) -> bool:
+    """True when the source view of this PHP file must not be written."""
+    if rel in SKIP_SOURCE_VIEWS:
+        return True
+    return any(rel.startswith(prefix) for prefix in SKIP_SOURCE_VIEW_DIRS)
+
 PHP_BLOCK = re.compile(r"<\?(?:php|=)?.*?\?>", re.DOTALL | re.IGNORECASE)
 REF_RE = re.compile(
     r"""(?:
@@ -126,9 +138,10 @@ def main():
             kind = "source-view"
 
         dst = os.path.join(OUT, out_rel)
-        os.makedirs(os.path.dirname(dst), exist_ok=True)
-        with open(dst, "w", encoding="utf-8") as fh:
-            fh.write(content)
+        if not (kind == "source-view" and skip_source_view(rel)):
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            with open(dst, "w", encoding="utf-8") as fh:
+                fh.write(content)
 
         manifest.append({
             "source_php": rel,
