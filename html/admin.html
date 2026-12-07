@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Panneau d'administration — Simulation de hameçonnage</title>
+<style>
+  :root {
+    --bg: #eef1f7;
+    --card: #ffffff;
+    --ink: #16203a;
+    --muted: #64708a;
+    --line: #dfe4ee;
+    --accent: #123a8f;
+    --accent-soft: #e7eefc;
+    --ok: #0f7b4f;
+    --ok-soft: #e2f5ec;
+    --no: #b02a37;
+    --no-soft: #fbe7e9;
+    --wait: #8a6100;
+    --wait-soft: #fdf3dc;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0 0 3rem;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .mono { font-family: "SFMono-Regular", Menlo, Consolas, monospace; }
+  .dim { color: var(--muted); }
+  .hint { color: var(--muted); font-size: 12px; }
+
+  header.top {
+    background: linear-gradient(135deg, #0e2a6b 0%, #123a8f 100%);
+    color: #fff;
+    padding: 1.1rem 1.5rem;
+  }
+  header.top .row {
+    max-width: 1180px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem 1.5rem;
+    align-items: center;
+    justify-content: space-between;
+  }
+  header.top h1 { margin: 0; font-size: 1.25rem; font-weight: 700; letter-spacing: .01em; }
+  header.top p { margin: .2rem 0 0; font-size: .85rem; opacity: .85; }
+  .badge-sim {
+    display: inline-block;
+    margin-left: .6rem;
+    padding: .15rem .55rem;
+    border: 1px solid rgba(255,255,255,.45);
+    border-radius: 999px;
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    vertical-align: middle;
+  }
+
+  main { max-width: 1180px; margin: 1.5rem auto 0; padding: 0 1.5rem; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(16, 32, 58, .06), 0 8px 24px rgba(16, 32, 58, .05);
+    overflow: hidden;
+  }
+  .card + .card { margin-top: 1.25rem; }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .6rem .9rem;
+    padding: .9rem 1.1rem;
+    border-bottom: 1px solid var(--line);
+    background: #fbfcfe;
+  }
+  .toolbar .spacer { flex: 1; }
+  .toolbar label { display: inline-flex; align-items: center; gap: .4rem; font-size: .85rem; color: var(--muted); }
+
+  button {
+    font: inherit;
+    font-size: .85rem;
+    padding: .45rem .8rem;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  button:hover { border-color: #b9c3d8; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: #0f2f75; }
+  button.yes { background: var(--ok); border-color: var(--ok); color: #fff; }
+  button.yes:hover { background: #0c6540; }
+  button.no { background: var(--no-soft); border-color: #f0c3c8; color: var(--no); }
+  button.no:hover { background: #f7d6d9; }
+  button.ghost { background: #fff; color: var(--muted); }
+  input[type="text"], input[type="password"], select {
+    font: inherit;
+    font-size: .9rem;
+    padding: .45rem .6rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ink);
+  }
+  input[type="text"]:focus, input[type="password"]:focus, select:focus {
+    outline: 2px solid var(--accent-soft);
+    border-color: var(--accent);
+  }
+
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    text-align: left;
+    font-size: .72rem;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: .7rem 1.1rem;
+    background: #f6f8fc;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  tbody td { padding: .8rem 1.1rem; border-bottom: 1px solid #eef1f6; vertical-align: top; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: #fafbff; }
+  td.empty { text-align: center; color: var(--muted); padding: 2.2rem 1rem; }
+  .cred { font-weight: 600; }
+  .pass { word-break: break-all; }
+  body.hide-passwords .pass { filter: blur(5px); user-select: none; }
+
+  .badge {
+    display: inline-block;
+    padding: .2rem .55rem;
+    border-radius: 999px;
+    font-size: .78rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .badge.pending { background: var(--wait-soft); color: var(--wait); }
+  .badge.approved { background: var(--ok-soft); color: var(--ok); }
+  .badge.rejected { background: var(--no-soft); color: var(--no); }
+
+  .actions { display: flex; gap: .45rem; flex-wrap: wrap; }
+  .actions .btn { white-space: nowrap; }
+  td .hint { display: block; margin-top: .15rem; }
+
+  .lock { max-width: 420px; margin: 4rem auto; padding: 1.75rem; }
+  .lock h2 { margin: 0 0 .35rem; font-size: 1.05rem; }
+  .lock p { margin: 0 0 1.1rem; color: var(--muted); font-size: .85rem; }
+  .lock .field { display: flex; gap: .5rem; }
+  .lock .field input { flex: 1; }
+  .error { color: var(--no); font-size: .82rem; min-height: 1.2rem; margin-top: .6rem; }
+
+  .toast {
+    position: fixed;
+    right: 1.25rem;
+    bottom: 1.25rem;
+    max-width: 380px;
+    padding: .75rem 1rem;
+    border-radius: 10px;
+    color: #fff;
+    font-size: .87rem;
+    box-shadow: 0 10px 30px rgba(16, 32, 58, .22);
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity .18s ease, transform .18s ease;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.ok { background: var(--ok); }
+  .toast.warn { background: var(--wait); }
+  .toast.error { background: var(--no); }
+  .toast.info { background: #33415f; }
+
+  footer.note {
+    max-width: 1180px;
+    margin: 1rem auto 0;
+    padding: 0 1.5rem;
+    color: var(--muted);
+    font-size: .78rem;
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="row">
+    <div>
+      <h1>Panneau d'administration<span class="badge-sim">Simulation</span></h1>
+      <p>Exercice de sensibilisation — chaque saisie envoyée par un participant est listée ici.</p>
+    </div>
+    <div id="header-tools" hidden>
+      <button id="toggle-passwords" type="button">Afficher les mots de passe</button>
+      <button id="logout" type="button" class="ghost" style="background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.4);color:#fff;">Déconnexion</button>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <section class="card lock" id="lock">
+    <h2>Accès réservé</h2>
+    <p>Saisissez la clé administrateur pour ouvrir le panneau.</p>
+    <form id="unlock">
+      <div class="field">
+        <input id="key" type="password" placeholder="Clé administrateur" autocomplete="current-password">
+        <button class="primary" type="submit">Déverrouiller</button>
+      </div>
+    </form>
+    <div class="error" id="key-error"></div>
+  </section>
+
+  <section id="panel" hidden>
+    <div class="card">
+      <div class="toolbar">
+        <strong><span id="count">0</span> <span class="hint">saisie(s) affichée(s) sur <span id="total">0</span></span></strong>
+        <span class="spacer"></span>
+        <label for="filter">Filtrer</label>
+        <select id="filter">
+          <option value="all">Toutes</option>
+          <option value="pending">En attente</option>
+          <option value="approved">Validées</option>
+          <option value="rejected">Refusées</option>
+        </select>
+        <label><input type="checkbox" id="auto" checked> Actualisation automatique</label>
+        <button id="refresh" type="button">Actualiser</button>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Heure</th>
+            <th>Identifiant</th>
+            <th>Mot de passe</th>
+            <th>Page</th>
+            <th>Adresse IP</th>
+            <th>Statut</th>
+            <th>Décision</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<footer class="note">
+  Exercice de simulation : les identifiants collectés dans ce tableau sont ceux saisis par les
+  participants et restent stockés sur ce serveur. Aucune donnée n'est transmise à un tiers.
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script src="admin.js"></script>
+</body>
+</html>
