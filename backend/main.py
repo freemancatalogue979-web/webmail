@@ -2,7 +2,7 @@
 
 Serves the converted pages (html/) with their relative asset paths intact and
 exposes a small JSON API plus a login endpoint that *captures* what a visitor
-typed, so an administrator can accept or reject it from admin.html.
+typed, so an administrator can accept or reject it from the panel at /admin.
 
 This is an awareness-training drill (a phishing simulation). Everything that
 is captured stays on this server: it is written to data/submissions.json and
@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import hmac
 import json
-import os
 import re
 import secrets
 import threading
@@ -21,7 +20,7 @@ from pathlib import Path
 from urllib.parse import parse_qs
 
 from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -30,8 +29,12 @@ MANIFEST_FILE = BASE_DIR / "conversion-manifest.json"
 DATA_DIR = BASE_DIR / "data"
 STORE_FILE = DATA_DIR / "submissions.json"
 
-# Key required by the admin panel. Override it in the environment.
-ADMIN_KEY = os.environ.get("ADMIN_KEY", "admin")
+# Password of the admin panel. Hard-coded on purpose: this is a local drill
+# panel, not a protected service.
+ADMIN_KEY = "admin"
+
+# The administrator's panel, served at /admin.
+ADMIN_HTML = HTML_DIR / "admin.html"
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -229,5 +232,18 @@ async def admin_decision(
     return JSONResponse({"ok": True, "status": item["decision"]})
 
 
-# Static mirror is mounted last so /api/* routes above take precedence.
+@app.get("/admin")
+@app.get("/admin/")
+def admin_page() -> HTMLResponse:
+    """The administrator's panel, at /admin.
+
+    The page is served from here instead of being a plain static file so the
+    address stays /admin. Its script reference is made absolute, because the
+    page no longer sits next to admin.js.
+    """
+    html = ADMIN_HTML.read_text(encoding="utf-8")
+    return HTMLResponse(html.replace('src="admin.js"', 'src="/admin.js"'))
+
+
+# Static mirror is mounted last so /api/* and /admin above take precedence.
 app.mount("/", StaticFiles(directory=str(HTML_DIR), html=True), name="html")

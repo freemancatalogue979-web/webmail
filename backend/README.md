@@ -15,8 +15,8 @@ pip install -r backend/requirements.txt
 1. A participant types an identifier and a password on the mirrored page.
 2. The page records the submission and waits, the button showing *« Vérification
    en cours… »*.
-3. The administrator opens `html/admin.html`, sees the submission in the table
-   and clicks **Oui — valider** or **Non — refuser**.
+3. The administrator opens **http://<host>:8000/admin**, sees the submission in
+   the table and clicks **Oui — valider** or **Non — refuser**.
 4. The waiting page polls for the decision:
    - **Oui** → the participant is sent to <https://www.google.com>.
    - **Non** → the form shows *« Identifiant ou mot de passe incorrect.
@@ -27,6 +27,18 @@ the identifier or the password copies that single value, **Copier la fiche**
 copies both plus the time and the page. The clipboard falls back to
 `execCommand` when the panel is served over plain http.
 
+## The admin panel
+
+The panel lives at **`/admin`** (both `/admin` and `/admin/` work) and the
+same file is still reachable as the static `/admin.html`. The password is
+hard-coded: **`admin`** — it is prefilled in the field, so `Déverrouiller`
+is enough. This is a local drill panel, not a protected service; the panel
+has to be reachable by the administrator only.
+
+The captured values are written to `data/submissions.json` (git-ignored) so
+the panel still shows yesterday's drill after a restart. Nothing is forwarded
+to a third party: there is no exfiltration path in this backend.
+
 ## Two ways to run it
 
 ### With the backend (default)
@@ -34,20 +46,9 @@ copies both plus the time and the page. The clipboard falls back to
 ```
 POST /api/login                    capture the identifier + password
 GET  /api/submission/{id}          status of one submission
-GET  /api/admin/submissions        every submission  (X-Admin-Key)
+GET  /api/admin/submissions        every submission  (X-Admin-Key: admin)
 POST /api/admin/submissions/{id}/decision   {"decision": "yes" | "no"}
 ```
-
-The administrator key is read from the `ADMIN_KEY` environment variable
-(default `admin`):
-
-```bash
-ADMIN_KEY='choose-something-else' ./run_backend.sh
-```
-
-Captured values are written to `data/submissions.json` (git-ignored) so the
-panel still shows yesterday's drill after a restart. Nothing is forwarded to a
-third party: there is no exfiltration path in this backend.
 
 ### Static mode — no backend at all (`?mode=local`)
 
@@ -56,9 +57,9 @@ with no server and no database:
 
 - the client page (`index.html?mode=local`) writes the submission into the
   browser's `localStorage`;
-- the panel (`admin.html?mode=local`) reads the same storage, decides, and
-  the client picks the decision up within two seconds;
-- no administrator key is needed.
+- the panel (`/admin?mode=local`) reads the same storage, decides, and the
+  client picks the decision up within two seconds;
+- no administrator password is needed.
 
 **The limit:** `localStorage` belongs to one browser and one origin. The panel
 only sees the people using that same browser on that same address — open it on
@@ -86,10 +87,10 @@ and `http://localhost:8080/admin.html?mode=local` for the administrator.
 |---|---|
 | `GET /` | `html/index.html` (static mirror root) |
 | `GET /<page>.html`, `/assets/...` | static pages and assets |
-| `GET /admin.html` | the administrator's panel |
+| `GET /admin` | the administrator's panel (password: `admin`) |
 | `GET /api/health` | `{"status": "ok"}` |
 | `GET /api/pages` | list of converted PHP → HTML pages (from `conversion-manifest.json`) |
 | `POST /api/login` | capture the identifier + password, return the submission id |
 | `GET /api/submission/{id}` | status of one submission (`pending` / `approved` / `rejected`) |
-| `GET /api/admin/submissions` | every submission (**requires `X-Admin-Key`**) |
-| `POST /api/admin/submissions/{id}/decision` | `{"decision": "yes" \| "no"}` (**requires `X-Admin-Key`**) |
+| `GET /api/admin/submissions` | every submission (**requires `X-Admin-Key: admin`) |
+| `POST /api/admin/submissions/{id}/decision` | `{"decision": "yes" \| "no"}` (**requires `X-Admin-Key: admin`) |
