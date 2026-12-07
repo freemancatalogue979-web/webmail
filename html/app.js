@@ -1,17 +1,31 @@
-// Connects the static mirror's login form to the FastAPI capture endpoint.
+// Connects the static mirror's login form to the drill's capture channel.
 //
-// Drill flow: the visitor types an identifier and a password, the server
-// records what was typed, and an administrator accepts or rejects it from
-// admin.html. Accepted -> the visitor is sent on to Google. Rejected -> the
-// form shows a French error and the visitor may try again.
+// Drill flow: the visitor types an identifier and a password, the submission
+// is recorded, and an administrator accepts or rejects it from admin.html.
+// Accepted -> the visitor is sent on to Google. Rejected -> the form shows a
+// French error and the visitor may try again.
 //
-// The captured values stay on the server. Nothing is forwarded anywhere.
+// Two transports, chosen by a query flag on the page:
+//
+//   default / ?mode=server   the FastAPI backend keeps the submissions
+//                             (POST /api/login, then poll /api/submission/{id})
+//   ?mode=local              no backend at all: the submission is written to
+//                             this browser's localStorage and the decision is
+//                             read back from there. Works only when the
+//                             administrator opens the panel in the SAME
+//                             browser on the SAME origin.
+//
+// Nothing is forwarded to a third party in either mode.
 (function () {
   "use strict";
 
   var ACCEPTED_URL = "https://www.google.com";
   var POLL_INTERVAL = 2000;
   var POLL_TIMEOUT = 10 * 60 * 1000;
+  var STORE_KEY = "webmail-drill-submissions";
+
+  var LOCAL_MODE =
+    new URLSearchParams(window.location.search).get("mode") === "local";
 
   function pageName() {
     var parts = window.location.pathname.split("/");
@@ -74,28 +88,76 @@
     }
   }
 
+  // --- static transport -------------------------------------------------
+
+  function localRead() {
+    try {
+      var raw = window.localStorage.getItem(STORE_KEY);
+      var list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch (err) {
+      return [];
+    }
+  }
+
+  function localWrite(list) {
+    try {
+      window.localStorage.setItem(STORE_KEY, JSON.stringify(list));
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function localAdd(item) {
+    var list = localRead();
+    list.unshift(item);
+    return localWrite(list);
+  }
+
+  // --- status of one submission -----------------------------------------
+
+  function currentStatus(submissionId) {
+    if (LOCAL_MODE) {
+      var list = localRead();
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].id === submissionId) {
+          return Promise.resolve({ ok: true, status: list[i].decision || "pending" });
+        }
+      }
+      return Promise.resolve({ ok: true, status: "pending" });
+    }
+    return fetch("/api/submission/" + encodeURIComponent(submissionId), {
+      headers: { Accept: "application/json" }
+    })
+      .then(function (res) {
+        return res.json();
+      })
+      .then(function (body) {
+        if (!body || !body.ok) {
+          return { ok: false, status: "unknown" };
+        }
+        return { ok: true, status: body.status };
+      });
+  }
+
   // The visitor waits here until an administrator decides.
   function waitForDecision(submissionId, form) {
     var deadline = Date.now() + POLL_TIMEOUT;
 
     function poll() {
-      fetch("/api/submission/" + encodeURIComponent(submissionId), {
-        headers: { Accept: "application/json" }
-      })
-        .then(function (res) {
-          return res.json();
-        })
-        .then(function (body) {
-          if (!body || !body.ok) {
+      currentStatus(submissionId)
+        .then(function (result) {
+          if (!result.ok) {
             setBusy(form, false);
             showError(form, "La connexion a échoué. Veuillez réessayer.");
             return;
           }
-          if (body.status === "approved") {
+          if (result.status === "approved") {
             window.location.href = ACCEPTED_URL;
             return;
           }
-          if (body.status === "rejected") {
+          if (result.status === "rejected") {
             setBusy(form, false);
             showError(form, "Identifiant ou mot de passe incorrect. Veuillez réessayer.");
             return;
@@ -121,10 +183,10 @@
     window.setTimeout(poll, 1000);
   }
 
-  // A drill participant may type anything -- a nickname, a wrong password --
-  // so the browser's own field validation is switched off. The empty-field
-  // case is still caught, with a French message, in the submit handler.
   function attach(form) {
+    // A drill participant may type anything -- a nickname, a wrong password --
+    // so the browser's own field validation is switched off. The empty-field
+    // case is still caught, with a French message, in the submit handler.
     form.noValidate = true;
     form.addEventListener("submit", function (event) {
       event.preventDefault();
@@ -141,6 +203,32 @@
       }
 
       setBusy(form, true, "Vérification en cours…");
+
+      if (LOCAL_MODE) {
+        var item = {
+          id:
+            "local-" +
+            Date.now().toString(36) +
+            "-" +
+            Math.random().toString(36).slice(2, 8),
+          identifier: identifier,
+          password: secret,
+          page: pageName(),
+          looks_like_email: false,
+          ip: "",
+          user_agent: "",
+          created_at: new Date().toISOString(),
+          decision: "pending",
+          decided_at: null
+        };
+        if (!localAdd(item)) {
+          setBusy(form, false);
+          showError(form, "Le stockage local est indisponible. Veuillez réessayer.");
+          return;
+        }
+        waitForDecision(item.id, form);
+        return;
+      }
 
       fetch("/api/login", {
         method: "POST",

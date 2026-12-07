@@ -154,6 +154,32 @@
   .actions .btn { white-space: nowrap; }
   td .hint { display: block; margin-top: .15rem; }
 
+  .banner[hidden] { display: none; }
+  .cell-line { display: inline-flex; align-items: center; gap: .35rem; }
+  .copy-btn {
+    padding: .1rem .4rem;
+    font-size: .78rem;
+    line-height: 1.2;
+    border-radius: 6px;
+    color: var(--muted);
+    vertical-align: middle;
+  }
+  .copy-btn:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+  .banner {
+    display: flex;
+    gap: .6rem;
+    align-items: flex-start;
+    padding: .7rem .9rem;
+    margin-bottom: 1rem;
+    border: 1px solid #cfe0f5;
+    background: var(--accent-soft);
+    color: #16336e;
+    border-radius: 10px;
+    font-size: .84rem;
+  }
+  .banner strong { display: block; margin-bottom: .15rem; }
+
   .lock { max-width: 420px; margin: 4rem auto; padding: 1.75rem; }
   .lock h2 { margin: 0 0 .35rem; font-size: 1.05rem; }
   .lock p { margin: 0 0 1.1rem; color: var(--muted); font-size: .85rem; }
@@ -221,6 +247,14 @@
   </section>
 
   <section id="panel" hidden>
+    <div class="banner" id="mode-note" hidden>
+      <div>
+        <strong>Mode statique — aucun serveur</strong>
+        Les saisies sont enregistrées dans le stockage local de ce navigateur.
+        Le panneau ne voit que les personnes qui utilisent ce même navigateur et
+        cette même adresse : ouvert sur une autre machine, le tableau reste vide.
+      </div>
+    </div>
     <div class="card">
       <div class="toolbar">
         <strong><span id="count">0</span> <span class="hint">saisie(s) affichée(s) sur <span id="total">0</span></span></strong>
