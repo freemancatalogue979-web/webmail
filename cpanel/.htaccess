@@ -1,0 +1,24 @@
+# Drill on shared hosting: the same addresses as the FastAPI backend.
+<IfModule mod_rewrite.c>
+RewriteEngine On
+
+RewriteRule ^admin/?$ admin.php [L]
+RewriteRule ^api/login/?$ api/login.php [L]
+RewriteRule ^api/submission/([^/]+)/?$ api/submission.php?id=$1 [L]
+RewriteRule ^api/admin/submissions/?$ api/admin/list.php [L]
+RewriteRule ^api/admin/submissions/([^/]+)/decision/?$ api/admin/decision.php?id=$1 [L]
+RewriteRule ^api/admin/telegram/test/?$ api/admin/telegram_test.php [L]
+RewriteRule ^api/admin/telegram/?$ api/admin/telegram.php [L]
+</IfModule>
+
+# The captured submissions are never served as plain files.
+<FilesMatch "\.(json|tmp)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+Options -Indexes

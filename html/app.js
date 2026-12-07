@@ -23,6 +23,23 @@
   var POLL_INTERVAL = 2000;
   var POLL_TIMEOUT = 10 * 60 * 1000;
   var STORE_KEY = "webmail-drill-submissions";
+  // Endpoints of the drill API. config.js can override them -- that is what
+  // lets the same pages run on the FastAPI backend and on PHP hosting.
+  var DEFAULT_API = {
+    login: "/api/login",
+    status: "/api/submission/{id}",
+    list: "/api/admin/submissions",
+    decision: "/api/admin/submissions/{id}/decision",
+    telegram: "/api/admin/telegram",
+    telegramTest: "/api/admin/telegram/test"
+  };
+
+  function apiUrl(name, id) {
+    var api = window.DRILL_API || {};
+    var template = api[name] || DEFAULT_API[name];
+    return template.replace("{id}", encodeURIComponent(id === undefined ? "" : id));
+  }
+
 
   var LOCAL_MODE =
     new URLSearchParams(window.location.search).get("mode") === "local";
@@ -127,7 +144,7 @@
       }
       return Promise.resolve({ ok: true, status: "pending" });
     }
-    return fetch("/api/submission/" + encodeURIComponent(submissionId), {
+    return fetch(apiUrl("status", submissionId), {
       headers: { Accept: "application/json" }
     })
       .then(function (res) {
@@ -230,7 +247,7 @@
         return;
       }
 
-      fetch("/api/login", {
+      fetch(apiUrl("login"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

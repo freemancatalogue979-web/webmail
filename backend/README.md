@@ -10,6 +10,18 @@ pip install -r backend/requirements.txt
 ./run_backend.sh            # or: uvicorn backend.main:app --host 0.0.0.0 --port 8000
 ```
 
+## Hosting on cPanel instead
+
+This backend needs Python, which shared hosting does not have. The `cpanel/`
+folder holds a **PHP version of the same API**: upload the contents of
+`html/` and of `cpanel/` to `public_html`, copy `cpanel/config.js` over
+`html/config.js` (that one file tells the pages which API to use), open
+`install.php` once and delete it afterwards.
+
+The step-by-step guide is **`cpanel/README-cpanel.md`**. The pages, the admin
+panel and the behaviour are exactly the same — only the API behind them
+changes.
+
 ## The drill flow
 
 1. A participant types an identifier and a password on the mirrored page.

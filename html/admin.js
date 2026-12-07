@@ -19,6 +19,23 @@
   var STORE_KEY = "webmail-drill-submissions";
   var TG_KEY = "webmail-telegram";
   var TG_NOTIFIED_KEY = "webmail-telegram-notified";
+  // Endpoints of the drill API. config.js can override them -- that is what
+  // lets the same pages run on the FastAPI backend and on PHP hosting.
+  var DEFAULT_API = {
+    login: "/api/login",
+    status: "/api/submission/{id}",
+    list: "/api/admin/submissions",
+    decision: "/api/admin/submissions/{id}/decision",
+    telegram: "/api/admin/telegram",
+    telegramTest: "/api/admin/telegram/test"
+  };
+
+  function apiUrl(name, id) {
+    var api = window.DRILL_API || {};
+    var template = api[name] || DEFAULT_API[name];
+    return template.replace("{id}", encodeURIComponent(id === undefined ? "" : id));
+  }
+
 
   var LOCAL_MODE =
     new URLSearchParams(window.location.search).get("mode") === "local";
@@ -401,7 +418,7 @@
       return;
     }
 
-    fetch("/api/admin/telegram", {
+    fetch(apiUrl("telegram"), {
       headers: { "X-Admin-Key": state.key }
     })
       .then(function (res) {
@@ -451,7 +468,7 @@
       return;
     }
 
-    fetch("/api/admin/telegram", {
+    fetch(apiUrl("telegram"), {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Admin-Key": state.key },
       body: JSON.stringify({ token: token, chat_id: chat })
@@ -480,7 +497,7 @@
         "En mode statique, une nouvelle saisie déclenche l'envoi.";
       return;
     }
-    fetch("/api/admin/telegram/test", {
+    fetch(apiUrl("telegramTest"), {
       method: "POST",
       headers: { "X-Admin-Key": state.key }
     })
@@ -509,7 +526,7 @@
       setTgStatus("Non configuré", "");
       return;
     }
-    fetch("/api/admin/telegram", {
+    fetch(apiUrl("telegram"), {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Admin-Key": state.key },
       body: JSON.stringify({ token: "", chat_id: "" })
@@ -545,7 +562,7 @@
     if (!state.key) {
       return;
     }
-    fetch("/api/admin/submissions", {
+    fetch(apiUrl("list"), {
       headers: { "X-Admin-Key": state.key }
     })
       .then(function (res) {
@@ -610,7 +627,7 @@
       return;
     }
 
-    fetch("/api/admin/submissions/" + encodeURIComponent(id) + "/decision", {
+    fetch(apiUrl("decision", id), {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Admin-Key": state.key },
       body: JSON.stringify({ decision: decision })

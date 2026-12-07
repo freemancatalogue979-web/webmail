@@ -473,7 +473,9 @@ def admin_page() -> HTMLResponse:
     page no longer sits next to admin.js.
     """
     html = ADMIN_HTML.read_text(encoding="utf-8")
-    return HTMLResponse(html.replace('src="admin.js"', 'src="/admin.js"'))
+    html = html.replace('src="admin.js"', 'src="/admin.js"')
+    html = html.replace('src="config.js"', 'src="/config.js"')
+    return HTMLResponse(html)
 
 
 # Static mirror is mounted last so /api/* and /admin above take precedence.
